@@ -327,6 +327,7 @@ td > details { margin: 0; }
     </nav>
     <div class="side-links">
       <a href="https://samitovvaar-blip.github.io/OPORA/#/">Приложение ОПОРА</a>
+      <a href="https://samitovvaar-blip.github.io/opora-accounting/">Приложение ОПОРА Бухгалтерия</a>
       <a href="https://oporasamitovva.ru/">Сайт ОПОРЫ</a>
     </div>
   </aside>
@@ -1624,6 +1625,11 @@ buildSettings();renderAll();
   const marker = new RegExp("\\{\\{\\s*(" + fieldNames + ")\\s*\\}\\}", "gu");
   const wordParts = /^word\/(?:document|header\d+|footer\d+|footnotes|endnotes)\.xml$/;
   const records = new Map();
+  const bundledTemplates = {
+    contract: "templates/Договор оказания бухгалтерских услуг — шаблон ОПОРА.docx",
+    invoice: "templates/Счёт на оплату — шаблон ОПОРА.docx",
+    act: "templates/Акт оказанных услуг — шаблон ОПОРА.docx"
+  };
   let archiveLibrary;
   const storage = new Promise(resolve => {
     try {
@@ -1758,6 +1764,21 @@ buildSettings();renderAll();
       button.disabled = remove.disabled = busy || !records.has(key);
     };
     const shownTemplate = record => "Шаблон: " + record.name;
+    const preloadBundled = async () => {
+      if (records.has(key) || !bundledTemplates[key]) return;
+      try {
+        const response = await fetch(bundledTemplates[key], { cache: "no-cache" });
+        if (!response.ok) throw new Error("Архивный шаблон недоступен.");
+        const blob = await response.blob();
+        const file = new File([blob], bundledTemplates[key].split("/").pop(), { type: docxMime });
+        const { found } = await openWord(file);
+        const record = { file, name: file.name, found, bundled: true };
+        records.set(key, record);
+        try { await useStorage("readwrite", store => store.put(record, key)); } catch {}
+      } catch {
+        // If a bundled file is unavailable, the normal upload control remains available.
+      }
+    };
     const initialize = async () => {
       try {
         const record = await useStorage("readonly", store => store.get(key));
@@ -1765,6 +1786,7 @@ buildSettings();renderAll();
       } catch {
         // Templates can still be used in memory on this page.
       }
+      await preloadBundled();
       busy = false;
       fileInput.disabled = false;
       show(records.has(key) ? shownTemplate(records.get(key)) : "Загрузите шаблон .docx.");
@@ -2078,3 +2100,4 @@ buildSettings();renderAll();
 </script>
 </body>
 </html>
+
